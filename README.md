@@ -3,8 +3,8 @@
 A small test bench for an AI booking agent. It runs the agent against fixed test cases, grades
 what happened, and blocks a change that makes the agent worse.
 
-> **Status:** in progress. The fake calendar and the agent's tools work today. The agent, the
-> test cases and the grading are planned. See [Status](#status).
+> **Status:** in progress. The agent, its tools and the fake calendar work today. The test cases
+> and the grading are planned. See [Status](#status).
 
 ## Purpose
 
@@ -47,7 +47,7 @@ flowchart TD
     gate --> outcome["Pass or fail<br/>locally and in GitHub Actions"]
 
     classDef planned stroke-dasharray: 5 5
-    class cases,runner,agent,model,checks,judge,results,gate,baseline,outcome planned
+    class cases,runner,checks,judge,results,gate,baseline,outcome planned
 ```
 
 One trial works like this:
@@ -77,6 +77,9 @@ One trial works like this:
 | `src/bench/clock.py` | The frozen date and time |
 | `src/bench/calendar.py` | The in-memory calendar |
 | `src/bench/tools.py` | Tool definitions for the model, and the code that runs them |
+| `src/bench/prompt.py` | The agent's system prompt |
+| `src/bench/agent.py` | The tool loop, and the transcript it records |
+| `src/bench/chat.py` | A terminal chat with the agent |
 | `src/bench/cli.py` | The `bench` command |
 | `cases/` | Test cases (none yet) |
 | `tests/` | Unit tests, which never call a real model |
@@ -108,13 +111,20 @@ This is the planned starting point, to be tuned on real runs. A change fails if:
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/). No API key is needed yet.
+You need [uv](https://docs.astral.sh/uv/). The unit tests need no API key.
 
 ```sh
 git clone https://github.com/khairallah17/agent-test-bench.git
 cd agent-test-bench
 uv run pytest
 uv run bench --help
+```
+
+To chat with the agent, copy `.env.example` to `.env`, add a Claude API key, and run the command
+below. It calls the real API, so it uses API credit.
+
+```sh
+uv run python -m bench.chat
 ```
 
 `bench run`, `bench compare` and `bench accept` exist but are not implemented yet.
@@ -125,8 +135,12 @@ uv run bench --help
 |---|---|
 | Project skeleton and `bench` command | Built |
 | Frozen clock, fake calendar and six tools | Built |
-| Agent loop | Planned |
+| Agent loop and terminal chat | Built |
 | Test cases, runner and code checks | Planned |
 | Model judge | Planned |
 | Report, baseline and gate | Planned |
 | GitHub Actions check | Planned |
+
+## License
+
+[MIT](LICENSE)

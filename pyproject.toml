@@ -2,6 +2,7 @@
 name = "agent-test-bench"
 version = "0.1.0"
 description = "A small test bench that runs a booking agent against fixed cases and blocks regressions."
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.25.0",
