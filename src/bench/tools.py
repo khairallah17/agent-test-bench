@@ -1,5 +1,6 @@
 """The six tools the agent can call, and the code that runs them."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
@@ -71,6 +72,8 @@ class Toolbox:
     calendar: Calendar
     client: str
     handovers: list[str] = field(default_factory=list)
+    # Tool name -> error message. These tools always fail, to test how the agent reacts.
+    forced_errors: Mapping[str, str] = field(default_factory=dict)
 
     def run(self, name: str, arguments: dict[str, Any]) -> ToolResult:
         """Run a tool. Mistakes by the model come back as error results it can react to."""
@@ -82,6 +85,8 @@ class Toolbox:
             return _error(f"{name} expects these arguments: {sorted(expected)}")
         if not all(isinstance(value, str) for value in arguments.values()):
             return _error("every argument must be a string")
+        if name in self.forced_errors:
+            return _error(self.forced_errors[name])
         try:
             return ToolResult(getattr(self, f"_{name}")(**arguments))
         except UnknownBookingError as error:

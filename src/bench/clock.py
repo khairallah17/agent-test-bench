@@ -1,4 +1,4 @@
-"""The frozen clock. Nothing else in the project may read the real time.
+"""The frozen clock. Nothing the agent or the calendar sees may depend on the real time.
 
 If "now" moved, "tomorrow" would mean a different day in every run and two runs could not
 be compared.

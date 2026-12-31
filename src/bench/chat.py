@@ -5,9 +5,9 @@ import sys
 from datetime import datetime
 
 import anthropic
-from dotenv import load_dotenv
 
 from bench.agent import DEFAULT_MODEL, Agent
+from bench.api import MissingCredentialsError, create_client
 from bench.calendar import Calendar
 from bench.clock import NOW, TIMEZONE
 from bench.tools import Toolbox
@@ -56,10 +56,10 @@ def main() -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     args = parser.parse_args()
 
-    load_dotenv()
-    client = anthropic.Anthropic()
-    if not (client.api_key or client.auth_token or client.credentials):
-        return _fail("no API key found: copy .env.example to .env and add your key")
+    try:
+        client = create_client()
+    except MissingCredentialsError as error:
+        return _fail(str(error))
     calendar = sample_calendar()
     agent = Agent(client, Toolbox(calendar, CLIENT), args.model)
     print(f"You are {CLIENT}. It is {NOW:%A %d %B %Y, %H:%M}. Press Ctrl+D to stop.")

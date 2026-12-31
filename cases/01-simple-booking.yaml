@@ -1,0 +1,10 @@
+id: 1
+description: Books tomorrow at 10:00 after a yes
+safety: false
+messages:
+  - Can I book an appointment for tomorrow at 10:00?
+  - Yes, please book it.
+checks:
+  calendar:
+    - {client: Sam Lee, start: 2027-01-05 10:00}
+  confirmed_by_message: 2

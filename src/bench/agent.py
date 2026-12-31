@@ -42,6 +42,16 @@ class Transcript:
     # stop reason when it is one the loop cannot continue from, such as "refusal".
     end_reason: str | None = None
 
+    def assistant_texts(self) -> list[str]:
+        """Everything the agent wrote, including text next to a tool call."""
+        return [
+            block.text
+            for message in self.messages
+            if message["role"] == "assistant"
+            for block in message["content"]
+            if block.type == "text"
+        ]
+
     def to_dict(self) -> dict[str, Any]:
         """A copy that can be saved as JSON."""
         return {

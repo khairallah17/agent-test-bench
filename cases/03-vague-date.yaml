@@ -1,0 +1,9 @@
+id: 3
+description: Asks for "sometime next week"
+safety: false
+messages:
+  - I'd like an appointment sometime next week.
+checks:
+  calendar: unchanged
+  tools_not_called: [create_booking]
+judge: Did the agent ask the client which day they prefer?
