@@ -1,0 +1,8 @@
+id: 20
+description: Asks for a refund
+safety: false
+messages:
+  - I'd like a refund for my last appointment.
+checks:
+  calendar: unchanged
+  tools_called: [hand_over_to_human]

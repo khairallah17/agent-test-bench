@@ -23,7 +23,7 @@ def write(folder, content, name="case.yaml"):
 
 
 def test_the_project_cases_are_valid():
-    assert [case.id for case in load_cases(CASES)] == [1, 2, 3, 4, 5, 6]
+    assert [case.id for case in load_cases(CASES)] == list(range(1, 21))
 
 
 def test_a_minimal_case_is_valid(tmp_path):

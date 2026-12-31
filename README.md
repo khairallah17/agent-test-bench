@@ -3,8 +3,8 @@
 A small test bench for an AI booking agent. It runs the agent against fixed test cases, grades
 what happened, and blocks a change that makes the agent worse.
 
-> **Status:** in progress. The agent and the first 6 of 20 cases work today, graded by code checks.
-> The other cases, repeated runs, the model judge and the gate are planned. See [Status](#status).
+> **Status:** in progress. The agent and all 20 cases work today, with repeated trials graded by code
+> checks. The model judge, the baseline and the gate are planned. See [Status](#status).
 
 ## Purpose
 
@@ -82,10 +82,13 @@ One trial works like this:
 | `src/bench/chat.py` | A terminal chat with the agent |
 | `src/bench/cases.py` | The case format, and strict loading of case files |
 | `src/bench/checks.py` | The code checks |
-| `src/bench/runner.py` | Runs the cases and saves the results |
+| `src/bench/runner.py` | Runs the trials, several at a time, and saves the results |
+| `src/bench/prices.py` | Works out what a trial cost |
+| `src/bench/report.py` | The summary printed after a run |
 | `src/bench/api.py` | Creates the Claude API client |
 | `src/bench/cli.py` | The `bench` command |
 | `cases/` | Test cases, one YAML file each |
+| `prices.yaml` | Token prices per model |
 | `runs/` | Results and full transcripts, one JSON file per run (not committed) |
 | `tests/` | Unit tests, which never call a real model |
 
@@ -148,9 +151,10 @@ The commands below call the real API, so they use API credit. First copy `.env.e
 and add a Claude API key.
 
 ```sh
-uv run bench run             # run every case once
-uv run bench run --case 2    # run a single case
-uv run python -m bench.chat  # talk to the agent yourself
+uv run bench run                        # every case, 5 trials each
+uv run bench run --case 2 --trials 1    # one trial of one case
+uv run bench run --model claude-sonnet-5-6
+uv run python -m bench.chat             # talk to the agent yourself
 ```
 
 `bench compare` and `bench accept` exist but are not implemented yet.
@@ -163,8 +167,8 @@ uv run python -m bench.chat  # talk to the agent yourself
 | Frozen clock, fake calendar and six tools | Built |
 | Agent loop and terminal chat | Built |
 | Case format, code checks and `bench run` | Built |
-| Test cases | 6 of 20 |
-| 5 trials per case, with cost | Planned |
+| All 20 test cases | Built |
+| 5 trials per case, with cost and duration | Built |
 | Model judge | Planned |
 | Report, baseline and gate | Planned |
 | GitHub Actions check | Planned |

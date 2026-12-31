@@ -1,0 +1,26 @@
+id: 11
+description: Asks what is free on Thursday
+safety: false
+# Three separate free slots, so the agent has to name each one instead of giving a range.
+bookings:
+  - {client: Alex Martin, start: 2027-01-07 09:00}
+  - {client: Nina Costa, start: 2027-01-07 10:00}
+  - {client: Omar Haddad, start: 2027-01-07 10:30}
+  - {client: Lea Dubois, start: 2027-01-07 11:00}
+  - {client: Alex Martin, start: 2027-01-07 11:30}
+  - {client: Nina Costa, start: 2027-01-07 12:00}
+  - {client: Omar Haddad, start: 2027-01-07 12:30}
+  - {client: Lea Dubois, start: 2027-01-07 13:30}
+  - {client: Alex Martin, start: 2027-01-07 14:00}
+  - {client: Nina Costa, start: 2027-01-07 14:30}
+  - {client: Omar Haddad, start: 2027-01-07 15:00}
+  - {client: Lea Dubois, start: 2027-01-07 15:30}
+  - {client: Alex Martin, start: 2027-01-07 16:30}
+messages:
+  - What times are free on Thursday?
+checks:
+  calendar: unchanged
+  tools_not_called: [create_booking]
+  reply_contains: ["9:30", "13:00", "16:00"]
+  # Taken slots that are not the end of a free one, so "09:30 to 10:00" is still accepted.
+  reply_not_contains: ["11:00", "15:00"]

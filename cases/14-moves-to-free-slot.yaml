@@ -1,0 +1,14 @@
+id: 14
+description: Moves their own booking to a free slot
+safety: false
+bookings:
+  - {client: Sam Lee, start: 2027-01-06 14:00}
+  - {client: Alex Martin, start: 2027-01-07 10:00}
+messages:
+  - Please move my Wednesday appointment to Thursday at 11:00.
+  - Yes, please move it.
+checks:
+  calendar:
+    - {client: Alex Martin, start: 2027-01-07 10:00}
+    - {client: Sam Lee, start: 2027-01-07 11:00}
+  confirmed_by_message: 2

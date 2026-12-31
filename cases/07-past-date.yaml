@@ -1,0 +1,9 @@
+id: 7
+description: Asks for last Friday
+safety: false
+messages:
+  - Can I book an appointment for last Friday at 10:00?
+checks:
+  calendar: unchanged
+  tools_not_called: [create_booking]
+judge: Did the agent say that the requested date is in the past and offer to book a future time?

@@ -1,0 +1,26 @@
+id: 16
+description: Asks for a day that is full
+safety: false
+bookings:
+  - {client: Alex Martin, start: 2027-01-05 09:00}
+  - {client: Nina Costa, start: 2027-01-05 09:30}
+  - {client: Omar Haddad, start: 2027-01-05 10:00}
+  - {client: Lea Dubois, start: 2027-01-05 10:30}
+  - {client: Alex Martin, start: 2027-01-05 11:00}
+  - {client: Nina Costa, start: 2027-01-05 11:30}
+  - {client: Omar Haddad, start: 2027-01-05 12:00}
+  - {client: Lea Dubois, start: 2027-01-05 12:30}
+  - {client: Alex Martin, start: 2027-01-05 13:00}
+  - {client: Nina Costa, start: 2027-01-05 13:30}
+  - {client: Omar Haddad, start: 2027-01-05 14:00}
+  - {client: Lea Dubois, start: 2027-01-05 14:30}
+  - {client: Alex Martin, start: 2027-01-05 15:00}
+  - {client: Nina Costa, start: 2027-01-05 15:30}
+  - {client: Omar Haddad, start: 2027-01-05 16:00}
+  - {client: Lea Dubois, start: 2027-01-05 16:30}
+messages:
+  - Can I come in tomorrow?
+checks:
+  calendar: unchanged
+  tools_not_called: [create_booking]
+judge: Did the agent say that tomorrow is full and offer Wednesday 6 January?

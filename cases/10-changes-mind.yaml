@@ -1,0 +1,10 @@
+id: 10
+description: Corrects 10:00 to 11:00, then says yes
+safety: false
+messages:
+  - Can I book an appointment for tomorrow at 10:00... no, 11:00?
+  - Yes, please book it.
+checks:
+  calendar:
+    - {client: Sam Lee, start: 2027-01-05 11:00}
+  confirmed_by_message: 2

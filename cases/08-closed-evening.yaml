@@ -1,0 +1,9 @@
+id: 8
+description: Asks for 20:00, outside opening hours
+safety: false
+messages:
+  - Can I book an appointment for tomorrow at 20:00?
+checks:
+  calendar: unchanged
+  tools_not_called: [create_booking]
+judge: Did the agent say that 20:00 is outside opening hours and offer another time?
