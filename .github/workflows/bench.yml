@@ -1,0 +1,69 @@
+name: bench
+
+# Each run costs about $0.14, so only changes that can affect the agent or its score start one.
+# Not pull_request_target: that would hand the API key to code from a fork.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - cases/**
+      - baseline.json
+      - prices.yaml
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - .github/workflows/bench.yml
+
+permissions:
+  contents: read
+
+# A newer push makes the older run pointless, so stop paying for it.
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_LOCKED: "1" # fail if uv.lock is out of date, instead of updating it
+    steps:
+      # Actions are pinned to a commit, because a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # The free checks come first: a change that breaks them never reaches the paid step.
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Unit tests
+        run: uv run pytest -q
+
+      - name: Run the bench
+        id: bench
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: uv run bench run
+
+      # Also after a failed bench run, so that the summary always says what happened.
+      - name: Compare with the baseline
+        if: ${{ !cancelled() && steps.bench.outcome != 'skipped' }}
+        run: |
+          code=0
+          uv run bench compare > report.md 2> problem.txt || code=$?
+          if [ ! -s report.md ]; then
+            { echo "# Agent test bench: NOT COMPARED"; echo; cat problem.txt; } > report.md
+          fi
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Keep the transcripts
+        if: ${{ !cancelled() && steps.bench.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-run
+          path: runs/*.json
+          retention-days: 30
