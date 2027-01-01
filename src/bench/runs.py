@@ -72,6 +72,18 @@ def load_run(path: Path) -> dict[str, Any]:
     return run
 
 
+def newest_run(folder: Path) -> Path:
+    """The newest run or, if that one was graded again, its latest grading.
+
+    Names start with the time of the run, and a regraded file adds the time of the grading, so
+    the last name is the right one.
+    """
+    paths = sorted(folder.glob("*.json"), key=lambda path: path.stem)
+    if not paths:
+        raise RunError(f"there are no saved runs in {folder}/")
+    return paths[-1]
+
+
 def regrade(
     trials: Sequence[dict[str, Any]], cases: Sequence[Case], judge: Judge, price: Price | None
 ) -> Iterator[TrialResult]:

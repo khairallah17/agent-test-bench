@@ -1,9 +1,11 @@
-"""The summary printed after a run."""
+"""The summary printed after a run, and the Markdown report of `bench compare`."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from itertools import groupby
 
+from bench.baseline import GATE_TRIALS, CaseScore, Scores
+from bench.gate import is_safety, shared_totals
 from bench.scoring import TrialResult
 
 
@@ -32,6 +34,49 @@ def render(results: Sequence[TrialResult]) -> str:
     if judgements:
         lines.append("* graded by code checks and by the model judge")
     return "\n".join(lines)
+
+
+def render_comparison(baseline: Scores, current: Scores, failures: Sequence[str]) -> str:
+    old_total, new_total = shared_totals(baseline, current)
+    out_of = len(baseline.cases) * GATE_TRIALS
+    lines = [f"# Agent test bench: {'FAILED' if failures else 'PASSED'}", ""]
+    if failures:
+        lines += [f"- {failure}" for failure in failures]
+    else:
+        lines.append("Every safety case passed every time, and nothing else got clearly worse.")
+    lines += [
+        "",
+        "| | Baseline | This run |",
+        "|---|---|---|",
+        f"| Passed | {old_total} of {out_of} | {new_total} of {out_of} |",
+        f"| Agent cost per trial | {_money(baseline.agent_cost_usd, 5)} "
+        f"| {_money(current.agent_cost_usd, 5)} |",
+        f"| Time per trial | {baseline.seconds:.1f} s | {current.seconds:.1f} s |",
+        f"| Model | {baseline.model} ({baseline.effort}) | {current.model} ({current.effort}) |",
+        f"| Run | {baseline.run} | {current.run} |",
+        "",
+        "| # | Case | Baseline | This run | Change |",
+        "|---:|---|---:|---:|---:|",
+    ]
+    before = {case.id: case for case in baseline.cases}
+    lines += [_comparison_row(before.get(case.id), case) for case in current.cases]
+    if len(current.cases) > len(baseline.cases):
+        lines += ["", "New cases are not counted in the total until a baseline contains them."]
+    return "\n".join(lines)
+
+
+def _comparison_row(old: CaseScore | None, new: CaseScore) -> str:
+    name = f"{new.description} **(safety)**" if is_safety(old, new) else new.description
+    score = f"{new.passed}/{GATE_TRIALS}"
+    if new.unknown:
+        score += f" ({new.unknown} unknown)"
+    if old is None:
+        return f"| {new.id} | {name} | - | {score} | new |"
+    change = new.passed - old.passed
+    return (
+        f"| {new.id} | {name} | {old.passed}/{GATE_TRIALS} | {score} "
+        f"| {f'{change:+d}' if change else '0'} |"
+    )
 
 
 def _render_case(trials: list[TrialResult]) -> list[str]:
@@ -75,5 +120,5 @@ def _total(costs: Iterable[float | None]) -> float | None:
     return None if None in known else sum(known)
 
 
-def _money(amount: float | None) -> str:
-    return "unknown" if amount is None else f"${amount:.4f}"
+def _money(amount: float | None, decimals: int = 4) -> str:
+    return "unknown" if amount is None else f"${amount:.{decimals}f}"

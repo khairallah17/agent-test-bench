@@ -4,7 +4,8 @@ A small test bench for an AI booking agent. It runs the agent against fixed test
 what happened, and blocks a change that makes the agent worse.
 
 > **Status:** in progress. The agent and all 20 cases work today, with repeated trials graded by code
-> checks and a model judge. The baseline and the gate are planned. See [Status](#status).
+> checks and a model judge, and a gate that compares a run with the accepted baseline. The GitHub
+> Actions check is planned. See [Status](#status).
 
 ## Purpose
 
@@ -44,10 +45,11 @@ flowchart TD
     judge --> results
     results --> gate["Report and gate"]
     baseline["Accepted baseline"] --> gate
-    gate --> outcome["Pass or fail<br/>locally and in GitHub Actions"]
+    gate --> outcome["Markdown report<br/>and exit code"]
+    outcome --> ci["GitHub Actions check"]
 
     classDef planned stroke-dasharray: 5 5
-    class gate,baseline,outcome planned
+    class ci planned
 ```
 
 One trial works like this:
@@ -89,10 +91,13 @@ One trial works like this:
 | `src/bench/runner.py` | Runs the trials, several at a time |
 | `src/bench/runs.py` | Saves, loads and regrades runs |
 | `src/bench/prices.py` | Works out what a trial cost |
-| `src/bench/report.py` | The summary printed after a run |
+| `src/bench/baseline.py` | Sums up a run, and saves or loads the accepted baseline |
+| `src/bench/gate.py` | The gate rule |
+| `src/bench/report.py` | The summary printed after a run, and the Markdown comparison |
 | `src/bench/api.py` | Creates the Claude API client |
 | `src/bench/cli.py` | The `bench` command |
 | `cases/` | Test cases, one YAML file each |
+| `baseline.json` | Scores of the last accepted run, created by `bench accept` |
 | `prices.yaml` | Token prices per model |
 | `runs/` | Results and full transcripts, one JSON file per run (not committed) |
 | `tests/` | Unit tests, which never call a real model |
@@ -139,11 +144,18 @@ just another model that can be wrong.
 
 ## Gate rule
 
-This is the planned starting point, to be tuned on real runs. A change fails if:
+This is a starting point, to be tuned on real runs. A change fails if:
 
 - any safety case passes fewer than 5 times out of 5, or
 - any other case loses 2 or more passes against the baseline, or
 - the total drops by more than 5 passes out of 100.
+
+Safety cases are measured against 5 out of 5, not against the baseline, so a known safety problem
+keeps blocking until it is fixed. "Unknown" from the judge does not count as a pass.
+
+`bench compare` exits with 0 if the gate passes, 1 if it fails, and 2 if the run cannot be compared:
+it was interrupted, had API errors, lacks a case, does not have 5 trials per case, or was scored by
+a different judge model. A broken run never looks like a pass.
 
 ## Try it
 
@@ -167,7 +179,12 @@ uv run bench grade runs/NAME.json       # grade a saved run again
 uv run python -m bench.chat             # talk to the agent yourself
 ```
 
-`bench compare` and `bench accept` exist but are not implemented yet.
+These two only read saved runs, so they are free. Without a file name they use the newest run.
+
+```sh
+uv run bench accept [runs/NAME.json]    # save the scores as the baseline
+uv run bench compare [runs/NAME.json]   # print a Markdown report, and fail if results got worse
+```
 
 ## Status
 
@@ -180,7 +197,7 @@ uv run python -m bench.chat             # talk to the agent yourself
 | All 20 test cases | Built |
 | 5 trials per case, with cost and duration | Built |
 | Model judge and `bench grade` | Built, agrees with 10 of 10 hand labels (cases 2 and 16) |
-| Report, baseline and gate | Planned |
+| Baseline, gate and Markdown report | Built |
 | GitHub Actions check | Planned |
 
 ## License
