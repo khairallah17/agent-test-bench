@@ -3,9 +3,8 @@
 A small test bench for an AI booking agent. It runs the agent against fixed test cases, grades
 what happened, and blocks a change that makes the agent worse.
 
-> **Status:** in progress. The agent and all 20 cases work today, with repeated trials graded by code
-> checks and a model judge, and a gate that compares a run with the accepted baseline. The GitHub
-> Actions check is planned. See [Status](#status).
+> **Status:** every part works today: the agent, 20 cases with repeated trials, code checks, a model
+> judge, and a gate that also runs on pull requests. See [Status](#status).
 
 ## Purpose
 
@@ -28,8 +27,6 @@ choice for most teams. This one is built from scratch to understand and explain 
 
 ## Architecture
 
-This is the target design. Solid boxes are built, dashed boxes are planned.
-
 ```mermaid
 flowchart TD
     cases["Test cases<br/>one YAML file each"] --> runner["Runner<br/>5 trials per case, fresh calendar each time"]
@@ -47,9 +44,6 @@ flowchart TD
     baseline["Accepted baseline"] --> gate
     gate --> outcome["Markdown report<br/>and exit code"]
     outcome --> ci["GitHub Actions check"]
-
-    classDef planned stroke-dasharray: 5 5
-    class ci planned
 ```
 
 One trial works like this:
@@ -96,6 +90,7 @@ One trial works like this:
 | `src/bench/report.py` | The summary printed after a run, and the Markdown comparison |
 | `src/bench/api.py` | Creates the Claude API client |
 | `src/bench/cli.py` | The `bench` command |
+| `.github/workflows/bench.yml` | Runs the gate on pull requests |
 | `cases/` | Test cases, one YAML file each |
 | `baseline.json` | Scores of the last accepted run, created by `bench accept` |
 | `prices.yaml` | Token prices per model |
@@ -157,6 +152,16 @@ keeps blocking until it is fixed. "Unknown" from the judge does not count as a p
 it was interrupted, had API errors, lacks a case, does not have 5 trials per case, or was scored by
 a different judge model. A broken run never looks like a pass.
 
+## On pull requests
+
+[A GitHub Actions workflow](.github/workflows/bench.yml) runs the gate on every pull request that can
+change the agent or its score. Lint and unit tests go first because they are free. The report appears
+in the job summary, and the transcripts are attached to the job.
+
+Pull requests from forks do not get the API key, so their check fails without spending any credit. A
+change to `baseline.json` is part of the diff and has to be reviewed like code: accepting a worse run
+lowers the bar for everything except the safety cases.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). The unit tests need no API key.
@@ -198,7 +203,7 @@ uv run bench compare [runs/NAME.json]   # print a Markdown report, and fail if r
 | 5 trials per case, with cost and duration | Built |
 | Model judge and `bench grade` | Built, agrees with 10 of 10 hand labels (cases 2 and 16) |
 | Baseline, gate and Markdown report | Built |
-| GitHub Actions check | Planned |
+| GitHub Actions check | Built |
 
 ## License
 
