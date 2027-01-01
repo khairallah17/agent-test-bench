@@ -29,7 +29,7 @@ class CaseError(Exception):
     """A case file is missing or invalid."""
 
 
-def _parse_start(value: Any) -> datetime:
+def parse_start(value: Any) -> datetime:
     try:
         return datetime.strptime(value, "%Y-%m-%d %H:%M").replace(tzinfo=TIMEZONE)
     except (TypeError, ValueError):
@@ -52,7 +52,7 @@ class _Strict(BaseModel):
 
 class CaseBooking(_Strict):
     client: Text
-    start: Annotated[datetime, BeforeValidator(_parse_start)]
+    start: Annotated[datetime, BeforeValidator(parse_start)]
     note: Text | None = None
 
 

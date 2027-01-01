@@ -14,7 +14,7 @@ Slot = tuple[str, datetime]  # client and start time
 
 @dataclass(frozen=True)
 class Outcome:
-    """What a trial left behind. Checks see nothing else, so saved trials can be regraded."""
+    """What a trial left behind."""
 
     end_reason: str | None
     tool_calls: list[ToolCall]

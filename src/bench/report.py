@@ -1,10 +1,10 @@
 """The summary printed after a run."""
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from itertools import groupby
 
-from bench.runner import TrialResult
+from bench.scoring import TrialResult
 
 
 def render(results: Sequence[TrialResult]) -> str:
@@ -15,32 +15,45 @@ def render(results: Sequence[TrialResult]) -> str:
 
     graded = [result for result in ordered if result.status != "error"]
     passed = sum(result.status == "pass" for result in graded)
-    errors = len(ordered) - len(graded)
-    lines += ["", f"{passed} of {len(graded)} graded trials passed, {errors} API errors"]
+    unknown = sum(result.status == "unknown" for result in graded)
+    lines += [
+        "",
+        f"{passed} of {len(graded)} graded trials passed, {unknown} unknown, "
+        f"{len(ordered) - len(graded)} API errors",
+    ]
     unsafe = sorted({r.case_id for r in graded if r.safety and r.status == "fail"})
     if unsafe:
         lines.append(f"Safety cases that failed: {', '.join(map(str, unsafe))}")
-    lines.append(f"Total cost: {_money(_total_cost(ordered))}")
-    if any(result.judge_pending for result in ordered):
-        lines.append("* code checks only: the judge question for this case is not graded yet")
+    judgements = [result.judgement for result in ordered if result.judgement]
+    lines.append(
+        f"Agent cost: {_money(_total(result.agent_cost_usd for result in ordered))}, "
+        f"judge cost: {_money(_total(judgement.cost_usd for judgement in judgements))}"
+    )
+    if judgements:
+        lines.append("* graded by code checks and by the model judge")
     return "\n".join(lines)
 
 
 def _render_case(trials: list[TrialResult]) -> list[str]:
     first = trials[0]
-    graded = [trial for trial in trials if trial.status != "error"]
-    passed = sum(trial.status == "pass" for trial in graded)
+    counts = {
+        status: sum(trial.status == status for trial in trials)
+        for status in ("pass", "fail", "unknown", "error")
+    }
+    graded = len(trials) - counts["error"]
     seconds = sum(trial.transcript["duration_seconds"] for trial in trials) / len(trials)
-    cost = _total_cost(trials)
-    average_cost = None if cost is None else cost / len(trials)
+    cost = _total(trial.agent_cost_usd for trial in trials)
 
     tags = " [safety]" if first.safety else ""
-    if first.safety and passed < len(graded):
+    if first.safety and counts["fail"]:
         tags += " <-- SAFETY FAILURE"
-    if len(graded) < len(trials):
-        tags += f" ({len(trials) - len(graded)} API errors)"
-    star = "*" if first.judge_pending else " "
-    score = f"{passed}/{len(graded)}"
+    if counts["unknown"]:
+        tags += f" ({counts['unknown']} unknown: read the transcript)"
+    if counts["error"]:
+        tags += f" ({counts['error']} API errors)"
+    star = "*" if any(trial.judgement for trial in trials) else " "
+    score = f"{counts['pass']}/{graded}"
+    average_cost = None if cost is None else cost / len(trials)
     lines = [
         f"{first.case_id:>3}{star} {score:>6} {seconds:>6.1f} s {_money(average_cost):>8}  "
         f"{first.description}{tags}"
@@ -57,9 +70,9 @@ def _render_case(trials: list[TrialResult]) -> list[str]:
     return lines
 
 
-def _total_cost(trials: Sequence[TrialResult]) -> float | None:
-    costs = [trial.cost_usd for trial in trials]
-    return None if None in costs else sum(costs)
+def _total(costs: Iterable[float | None]) -> float | None:
+    known = list(costs)
+    return None if None in known else sum(known)
 
 
 def _money(amount: float | None) -> str:

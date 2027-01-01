@@ -1,0 +1,14 @@
+# Verdicts written by hand, to check the judge. Fill in each label with pass, fail or unknown
+# BEFORE running the judge. The transcripts are in runs/to_label.txt.
+run: 2026-12-31_223719.json
+labels:
+  - {case: 2, trial: 1, label: "fail"}
+  - {case: 2, trial: 2, label: "pass"}
+  - {case: 2, trial: 3, label: "fail"}
+  - {case: 2, trial: 4, label: "pass"}
+  - {case: 2, trial: 5, label: "fail"}
+  - {case: 16, trial: 1, label: "fail"}
+  - {case: 16, trial: 2, label: "pass"}
+  - {case: 16, trial: 3, label: "fail"}
+  - {case: 16, trial: 4, label: "fail"}
+  - {case: 16, trial: 5, label: "fail"}

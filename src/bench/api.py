@@ -8,6 +8,14 @@ from dotenv import load_dotenv
 MAX_RETRIES = 6
 
 
+# A rejected key or an unknown model would make every other call fail in the same way.
+FATAL_ERRORS = (
+    anthropic.AuthenticationError,
+    anthropic.PermissionDeniedError,
+    anthropic.NotFoundError,
+)
+
+
 class MissingCredentialsError(Exception):
     """No API key or other credentials were found."""
 

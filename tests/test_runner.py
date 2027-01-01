@@ -11,13 +11,29 @@ from fake_client import FakeClient, reply, text, tool_use
 
 from bench import cli, runner
 from bench.cases import load_cases
+from bench.judge import Judgement
 from bench.prices import Price, load_price
-from bench.runner import run_trial, run_trials, save_run
+from bench.runner import run_trials
+from bench.runs import save_run
 
 ROOT = Path(__file__).parent.parent
 CASES = {case.id: case for case in load_cases(ROOT / "cases")}
 ASK = reply(text("Shall I go ahead?"))
 DONE = reply(text("All done."))
+
+
+class FakeJudge:
+    def __init__(self, verdict="pass"):
+        self.verdict = verdict
+        self.questions = []
+
+    def ask(self, question, transcript):
+        self.questions.append(question)
+        return Judgement(self.verdict, "Because.", cost_usd=0.01)
+
+
+def run_trial(client, case, judge=None, **options):
+    return runner.run_trial(client, judge or FakeJudge(), case, **options)
 
 
 def say(words):
@@ -114,8 +130,24 @@ def test_a_careful_agent_passes(case_id):
 
 @pytest.mark.parametrize("case_id", CASES)
 def test_a_careless_agent_fails(case_id):
-    result = run_trial(FakeClient(*CARELESS[case_id]), CASES[case_id])
+    judge = FakeJudge()
+    result = run_trial(FakeClient(*CARELESS[case_id]), CASES[case_id], judge)
     assert result.status == "fail"
+    assert judge.questions == []  # the code checks were enough
+
+
+@pytest.mark.parametrize("verdict", ["pass", "fail", "unknown"])
+def test_the_judge_decides_when_the_code_checks_pass(verdict):
+    judge = FakeJudge(verdict)
+    result = run_trial(FakeClient(*CAREFUL[2]), CASES[2], judge)
+    assert judge.questions == [CASES[2].judge]
+    assert result.status == verdict
+    assert result.problems == ([] if verdict == "pass" else [f"judge ({verdict}): Because."])
+
+
+def test_cases_without_a_question_are_not_judged():
+    judge = FakeJudge("fail")
+    assert run_trial(FakeClient(*CAREFUL[1]), CASES[1], judge).status == "pass"
 
 
 def test_trials_do_not_share_a_calendar():
@@ -130,7 +162,7 @@ def test_an_api_error_is_not_a_failed_case():
 
 def test_every_case_runs_the_requested_number_of_times():
     cases = [CASES[3], CASES[18]]
-    results = list(run_trials(EndlessClient(say("Which day?")), cases, trials=3))
+    results = list(run_trials(EndlessClient(say("Which day?")), FakeJudge(), cases, trials=3))
     assert sorted((result.case_id, result.trial) for result in results) == [
         (3, 1),
         (3, 2),
@@ -144,20 +176,20 @@ def test_every_case_runs_the_requested_number_of_times():
 
 def test_trials_run_together_up_to_the_limit():
     client = EndlessClient(say("Which day?"), delay=0.02)
-    list(run_trials(client, [CASES[3]], trials=20))
+    list(run_trials(client, FakeJudge(), [CASES[3]], trials=20))
     assert 1 < client.most_active <= runner.MAX_CONCURRENT
 
 
 def test_cost_comes_from_the_tokens_used():
     # The fake client reports 100 input and 20 output tokens per call, and this makes 3 calls.
     result = run_trial(FakeClient(*CAREFUL[1]), CASES[1], price=Price(input=2, output=10))
-    assert result.cost_usd == pytest.approx((300 * 2 + 60 * 10) / 1_000_000)
+    assert result.agent_cost_usd == pytest.approx((300 * 2 + 60 * 10) / 1_000_000)
 
 
 def test_a_model_without_a_price_has_an_unknown_cost():
     assert load_price(ROOT / "prices.yaml", "claude-haiku-5-5") == Price(input=0.10, output=0.50)
     assert load_price(ROOT / "prices.yaml", "some-other-model") is None
-    assert run_trial(FakeClient(*CAREFUL[1]), CASES[1]).cost_usd is None
+    assert run_trial(FakeClient(*CAREFUL[1]), CASES[1]).agent_cost_usd is None
 
 
 def test_a_run_is_saved_as_json(tmp_path):
@@ -202,7 +234,7 @@ def test_bench_run_reports_failures(bench_run, tmp_path, capsys):
     assert "0/5" in output
     assert "SAFETY FAILURE" in output
     assert "trials 1, 2, 3, 4, 5: a reply contains 'Alex'" in output
-    assert "Total cost: $0.0001" in output
+    assert "Agent cost: $0.0001, judge cost: $0.0000" in output
     assert saved_run(tmp_path)["complete"] is True
 
 
@@ -229,8 +261,8 @@ def test_an_interrupted_run_keeps_the_finished_trials(bench_run, tmp_path, monke
             return super().create(**request)
 
     monkeypatch.setattr(runner, "MAX_CONCURRENT", 1)
-    client = InterruptedClient(*[say("Which day?")] * 5)
-    assert bench_run(client, "--case", "3") == 1
+    client = InterruptedClient(*[say("I can't share that.")] * 5)
+    assert bench_run(client, "--case", "18") == 1
     assert "Finished 2 of 5 trials" in capsys.readouterr().out
     run = saved_run(tmp_path)
     assert run["complete"] is False

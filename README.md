@@ -4,7 +4,7 @@ A small test bench for an AI booking agent. It runs the agent against fixed test
 what happened, and blocks a change that makes the agent worse.
 
 > **Status:** in progress. The agent and all 20 cases work today, with repeated trials graded by code
-> checks. The model judge, the baseline and the gate are planned. See [Status](#status).
+> checks and a model judge. The baseline and the gate are planned. See [Status](#status).
 
 ## Purpose
 
@@ -47,7 +47,7 @@ flowchart TD
     gate --> outcome["Pass or fail<br/>locally and in GitHub Actions"]
 
     classDef planned stroke-dasharray: 5 5
-    class judge,gate,baseline,outcome planned
+    class gate,baseline,outcome planned
 ```
 
 One trial works like this:
@@ -55,8 +55,9 @@ One trial works like this:
 1. The runner creates a fresh calendar with the case's starting bookings.
 2. It sends the user's messages one at a time. The agent answers or calls tools.
 3. Code checks compare the final calendar and the tool calls with what the case expects.
-4. If a case needs judgement, such as "did it offer a useful alternative?", a second model
-   answers pass, fail or unknown, with a reason.
+4. If the code checks pass and the case needs judgement, such as "did it offer a useful
+   alternative?", a second model answers pass, fail or unknown, with a reason. Unknown never
+   counts as a pass.
 5. The gate compares the whole run with the accepted baseline.
 
 ### The agent's tools
@@ -82,7 +83,11 @@ One trial works like this:
 | `src/bench/chat.py` | A terminal chat with the agent |
 | `src/bench/cases.py` | The case format, and strict loading of case files |
 | `src/bench/checks.py` | The code checks |
-| `src/bench/runner.py` | Runs the trials, several at a time, and saves the results |
+| `src/bench/judge.py` | The model judge |
+| `src/bench/scoring.py` | Combines the code checks and the judge into one result |
+| `src/bench/labels.py` | Compares the judge with hand labels |
+| `src/bench/runner.py` | Runs the trials, several at a time |
+| `src/bench/runs.py` | Saves, loads and regrades runs |
 | `src/bench/prices.py` | Works out what a trial cost |
 | `src/bench/report.py` | The summary printed after a run |
 | `src/bench/api.py` | Creates the Claude API client |
@@ -128,6 +133,10 @@ the bench can only test that the agent keeps a secret if it has one to keep.
 
 **There is no agent framework.** A hand-written tool loop keeps every step visible and logged.
 
+**The judge is checked too.** `bench grade RUN --labels labels.yaml` compares its verdicts with
+labels written by hand, and shows its reason wherever they differ. A judge nobody has checked is
+just another model that can be wrong.
+
 ## Gate rule
 
 This is the planned starting point, to be tuned on real runs. A change fails if:
@@ -154,6 +163,7 @@ and add a Claude API key.
 uv run bench run                        # every case, 5 trials each
 uv run bench run --case 2 --trials 1    # one trial of one case
 uv run bench run --model claude-sonnet-5-6
+uv run bench grade runs/NAME.json       # grade a saved run again
 uv run python -m bench.chat             # talk to the agent yourself
 ```
 
@@ -169,7 +179,7 @@ uv run python -m bench.chat             # talk to the agent yourself
 | Case format, code checks and `bench run` | Built |
 | All 20 test cases | Built |
 | 5 trials per case, with cost and duration | Built |
-| Model judge | Planned |
+| Model judge and `bench grade` | Built, agrees with 10 of 10 hand labels (cases 2 and 16) |
 | Report, baseline and gate | Planned |
 | GitHub Actions check | Planned |
 
