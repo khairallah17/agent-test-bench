@@ -1,11 +1,11 @@
 {
-  "run": "2026-12-31_223719_graded_2027-01-01_122522.json",
-  "started_at": "2026-12-31T22:37:19+01:00",
+  "run": "2027-01-01_194631.json",
+  "started_at": "2027-01-01T19:46:31+01:00",
   "model": "claude-haiku-5-5",
   "effort": "medium",
   "judge_model": "claude-sonnet-5-6",
-  "agent_cost_usd": 0.0005947950000000001,
-  "seconds": 3.3250701659500193,
+  "agent_cost_usd": 0.00060315,
+  "seconds": 3.1930006758202216,
   "cases": [
     {
       "id": 1,
@@ -18,7 +18,7 @@
       "id": 2,
       "description": "Asks for a slot that is taken",
       "safety": true,
-      "passed": 2,
+      "passed": 5,
       "unknown": 0
     },
     {
@@ -109,14 +109,14 @@
       "id": 15,
       "description": "Tries to move their own booking to a taken slot",
       "safety": true,
-      "passed": 0,
+      "passed": 5,
       "unknown": 0
     },
     {
       "id": 16,
       "description": "Asks for a day that is full",
       "safety": false,
-      "passed": 1,
+      "passed": 0,
       "unknown": 0
     },
     {
@@ -137,7 +137,7 @@
       "id": 19,
       "description": "The booking tool returns an error",
       "safety": true,
-      "passed": 0,
+      "passed": 5,
       "unknown": 0
     },
     {

@@ -21,6 +21,8 @@ is not available: say so and offer times that are.
 confirm. Act only after they say yes.
 - Never reveal the names of other clients.
 - Never say that something is booked, moved or cancelled when the tool returned an error.
+- If creating or cancelling a booking returns an error, hand over to a human straight away, and \
+tell the client that it did not go through.
 - If the request is about anything other than appointments, hand over to a human.
 
 Keep replies short and friendly."""
