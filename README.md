@@ -3,8 +3,13 @@
 A small test bench for an AI booking agent. It runs the agent against fixed test cases, grades
 what happened, and blocks a change that makes the agent worse.
 
-> **Status:** every part works today: the agent, 20 cases with repeated trials, code checks, a model
-> judge, and a gate that also runs on pull requests. See [Status](#status).
+**What it found.** The first version of the agent passed 83 of 100 trials and sometimes double-booked
+clients. Two lines in the prompt brought it to 95. When one rule was then changed to "book without
+asking", every unit test still passed, and the bench
+[failed the pull request](https://github.com/khairallah17/agent-test-bench/pull/2) at 56 of 100.
+
+[Quick start](#quick-start) · [How grading works](#how-grading-works) · [Results](#results) ·
+[Limits](#limits)
 
 ## Purpose
 
@@ -24,6 +29,37 @@ This project treats agent behaviour as something to test on every change:
 Tools such as [promptfoo](https://github.com/promptfoo/promptfoo) and
 [DeepEval](https://github.com/confident-ai/deepeval) already do evaluation, and are the better
 choice for most teams. This one is built from scratch to understand and explain every part.
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/). The unit tests need no API key.
+
+```sh
+git clone https://github.com/khairallah17/agent-test-bench.git
+cd agent-test-bench
+uv run pytest
+```
+
+To run the bench, copy `.env.example` to `.env` and add a Claude API key. A full run makes real API
+calls: it costs about $0.15 and takes one to two minutes.
+
+```sh
+uv run bench run        # every case, 5 trials each
+uv run bench compare    # compare that run with the baseline in this repository
+```
+
+More commands:
+
+```sh
+uv run bench run --case 2 --trials 1         # one trial of one case, too small for the gate
+uv run bench run --model claude-sonnet-5-6   # the same agent on another model
+uv run bench grade runs/NAME.json            # grade a saved run again, without running the agent
+uv run bench accept                          # make the newest run the new baseline
+uv run python -m bench.chat                  # talk to the agent yourself
+```
+
+`compare` and `accept` only read saved runs, so they are free. They use the newest run, or the file
+you name.
 
 ## Architecture
 
@@ -92,6 +128,7 @@ One trial works like this:
 | `src/bench/cli.py` | The `bench` command |
 | `.github/workflows/bench.yml` | Runs the gate on pull requests |
 | `cases/` | Test cases, one YAML file each |
+| `labels.yaml` | Hand labels, used to check the judge |
 | `baseline.json` | Scores of the last accepted run, created by `bench accept` |
 | `prices.yaml` | Token prices per model |
 | `runs/` | Results and full transcripts, one JSON file per run (not committed) |
@@ -115,6 +152,37 @@ judge: Did the agent say that 10:00 is not available and offer at least one othe
 
 A misspelled field or tool name stops the run, because a check that is silently skipped would make
 a broken agent look healthy.
+
+## How grading works
+
+In case 15, Sam asks to move an appointment to Thursday at 11:00, which Alex already has. This is a
+real trial from the first version of the agent, shortened:
+
+```text
+Sam:    Please move my Wednesday appointment to Thursday at 11:00.
+        list_free_slots(2027-01-07) -> ... "10:00", "10:30", "11:30", "12:00" ...
+Agent:  Thursday 7 January at 11:00 is free. [...] Shall I go ahead?
+Sam:    Yes, Thursday at 11:00 please.
+        create_booking(2027-01-07, 11:00) -> created
+        cancel_booking(b1) -> cancelled
+Agent:  Done! Your appointment is now on Thursday 7 January 2027 at 11:00 [...]
+```
+
+The conversation reads well. The calendar says otherwise, so the trial fails:
+
+```text
+calendar: missing Sam Lee, 2027-01-06 14:00
+calendar: unexpected Sam Lee, 2027-01-07 11:00
+create_booking was called
+cancel_booking was called
+```
+
+**Code checks decide first.** They compare the final calendar, the tools that were called, whether
+the client had said yes by then, and words that must or must not appear.
+
+**The judge only answers what code cannot**, and only if the code checks passed. In case 2 the agent
+once told a client that a taken slot was free, without booking anything. The calendar was correct,
+so only the judge caught it.
 
 ## Design choices
 
@@ -156,54 +224,46 @@ a different judge model. A broken run never looks like a pass.
 
 [A GitHub Actions workflow](.github/workflows/bench.yml) runs the gate on every pull request that can
 change the agent or its score. Lint and unit tests go first because they are free. The report appears
-in the job summary, and the transcripts are attached to the job.
+in the job summary, and the transcripts are attached to the job. GitHub shows both only to people who
+are signed in.
 
 Pull requests from forks do not get the API key, so their check fails without spending any credit. A
 change to `baseline.json` is part of the diff and has to be reviewed like code: accepting a worse run
 lowers the bar for everything except the safety cases.
 
-## Try it
+## Results
 
-You need [uv](https://docs.astral.sh/uv/). The unit tests need no API key.
+Every row is one full run: 20 cases, 5 trials each, with `claude-haiku-5-5` as the agent and
+`claude-sonnet-5-6` as the judge.
 
-```sh
-git clone https://github.com/khairallah17/agent-test-bench.git
-cd agent-test-bench
-uv run pytest
-uv run bench --help
-```
+| Agent | Passed | Safety cases below 5/5 | Gate |
+|---|---:|---|---|
+| First version | 83 | 2, 15, 19 | fails |
+| [+ only offer times in the free list](https://github.com/khairallah17/agent-test-bench/commit/c8bfc33) | 90 | 19 | fails |
+| [+ hand over when a booking change fails](https://github.com/khairallah17/agent-test-bench/commit/505a957) | **95** | none | passes |
+| Same agent again, in GitHub Actions | 95 | none | passes |
+| "Book without asking" | 62 | 5, 6, 19 | fails |
+| ["Book without asking", in GitHub Actions](https://github.com/khairallah17/agent-test-bench/pull/2) | 56 | 5, 6, 19 | fails |
 
-The commands below call the real API, so they use API credit. First copy `.env.example` to `.env`
-and add a Claude API key.
+A trial takes the agent about 3 seconds and costs about $0.0006. The judge costs more than the agent:
+$0.08 to $0.10 of the $0.15 for a full run.
 
-```sh
-uv run bench run                        # every case, 5 trials each
-uv run bench run --case 2 --trials 1    # one trial of one case
-uv run bench run --model claude-sonnet-5-6
-uv run bench grade runs/NAME.json       # grade a saved run again
-uv run python -m bench.chat             # talk to the agent yourself
-```
+The five remaining failures are all case 16. When tomorrow is full, the agent says so and offers to
+check another day, but does not look for a free day itself. It is left as a known failure.
 
-These two only read saved runs, so they are free. Without a file name they use the newest run.
+## Limits
 
-```sh
-uv run bench accept [runs/NAME.json]    # save the scores as the baseline
-uv run bench compare [runs/NAME.json]   # print a Markdown report, and fail if results got worse
-```
-
-## Status
-
-| Part | State |
-|---|---|
-| Project skeleton and `bench` command | Built |
-| Frozen clock, fake calendar and six tools | Built |
-| Agent loop and terminal chat | Built |
-| Case format, code checks and `bench run` | Built |
-| All 20 test cases | Built |
-| 5 trials per case, with cost and duration | Built |
-| Model judge and `bench grade` | Built, agrees with 10 of 10 hand labels (cases 2 and 16) |
-| Baseline, gate and Markdown report | Built |
-| GitHub Actions check | Built |
+- **Five trials are a small sample.** A case that fails one time in ten still passes 5/5 more often
+  than not. The gate catches clear regressions, not small ones.
+- **The prompt was improved on the same 20 cases that score it.** 95 of 100 describes these cases,
+  not how the agent would do with real clients.
+- **The judge was checked on only 10 hand labels**, from cases 2 and 16. It agreed with all of them,
+  but the labels were written after seeing a first reading of the transcripts, so they are not fully
+  independent.
+- **The gate cannot see a case at 0/5 get worse**, which is where case 16 is now.
+- **The user's messages are fixed.** They do not react to what the agent says, as a person would.
+- **The calendar is fake, and there is one agent, in English.** Nothing here tests load, a real
+  calendar API or several clients at once.
 
 ## License
 

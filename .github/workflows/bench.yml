@@ -1,6 +1,6 @@
 name: bench
 
-# Each run costs about $0.14, so only changes that can affect the agent or its score start one.
+# Each run costs about $0.15, so only changes that can affect the agent or its score start one.
 # Not pull_request_target: that would hand the API key to code from a fork.
 on:
   pull_request:
